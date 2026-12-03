@@ -152,7 +152,7 @@ export default function DashboardPage() {
                   to={entry.to}
                   className="mt-4 flex h-10 items-center justify-center rounded-[20px] bg-white text-[12px] font-semibold text-accent transition hover:bg-white/90"
                 >
-                  Continuer
+                  Accéder
                 </Link>
               </article>
             )

@@ -3,9 +3,9 @@ import { Modal } from '@/components/ui/Modal'
 import { buttonClasses } from '@/components/ui/Button'
 
 /**
- * Demande de confirmation avant d'enregistrer les chapitres d'une UE dans
- * MEDGAME. En confirmant, les chapitres sont enregistrés mais aucun niveau
- * n'est lancé : l'étudiant choisit ensuite quand commencer depuis « Mon jeu ».
+ * Confirmation minimale avant de valider les chapitres d'une UE dans MEDGAME.
+ * En confirmant, les chapitres sont enregistrés ; l'étudiant peut ensuite
+ * cliquer sur « Commencer » pour ouvrir sa carte de niveaux.
  */
 export function MedgameSaveChaptersModal({
   open,
@@ -32,14 +32,11 @@ export function MedgameSaveChaptersModal({
         <div className="p-6">
           <CheckCircle2 size={30} className="text-success" />
           <p className="mt-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-accent">
-            Enregistrement terminé
+            MEDGAME
           </p>
           <h2 className="mt-2 font-display text-[1.45rem] leading-tight text-ink">
-            Chapitre enregistré.
+            Chapitres validés.
           </h2>
-          <p className="mt-3 text-[13px] leading-relaxed text-mute">
-            Vous pouvez consulter et commencer le niveau.
-          </p>
 
           <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button
@@ -54,7 +51,7 @@ export function MedgameSaveChaptersModal({
               onClick={onGoToGame}
               className={buttonClasses('primary', 'md')}
             >
-              Voir mon jeu
+              Commencer
             </button>
           </div>
         </div>
@@ -66,25 +63,14 @@ export function MedgameSaveChaptersModal({
     <Modal open={open} onClose={onClose}>
       <div className="p-6">
         <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-accent">
-          Enregistrer les chapitres
+          MEDGAME
         </p>
         <h2 className="mt-2 font-display text-[1.45rem] leading-tight text-ink">
-          Voulez-vous enregistrer les chapitres ?
+          Confirmer la sélection ?
         </h2>
-        <p className="mt-3 text-[13px] leading-relaxed text-mute">
-          En confirmant,{' '}
-          {chapterCount > 1 ? (
-            <>
-              les <span className="font-medium text-ink">{chapterCount} chapitres</span> choisis
-              pour cette UE sont enregistrés.
-            </>
-          ) : (
-            <>
-              le <span className="font-medium text-ink">chapitre</span> choisi pour cette UE est
-              enregistré.
-            </>
-          )}{' '}
-          Vous pourrez consulter votre jeu et commencer le niveau quand vous voulez.
+        <p className="mt-2 text-[13px] leading-relaxed text-mute">
+          {chapterCount} chapitre{chapterCount > 1 ? 's' : ''} sélectionné
+          {chapterCount > 1 ? 's' : ''}.
         </p>
 
         {error ? (
@@ -108,7 +94,7 @@ export function MedgameSaveChaptersModal({
             disabled={starting}
             className={buttonClasses('primary', 'md', starting ? 'opacity-60' : '')}
           >
-            {starting ? 'Enregistrement…' : 'Enregistrer'}
+            {starting ? 'Validation…' : 'Confirmer'}
           </button>
         </div>
       </div>

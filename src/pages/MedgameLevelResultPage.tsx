@@ -107,6 +107,17 @@ export default function MedgameLevelResultPage() {
           </div>
         ) : null}
 
+        {state.failed ? (
+          <div className="mb-5 overflow-hidden rounded-2xl border border-sale/30 bg-ink px-5 py-7 text-center text-white sm:px-7">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/45">
+              Niveau {result.level}
+            </p>
+            <p className="mt-2 font-display text-[clamp(2.8rem,10vw,4.5rem)] leading-none tracking-[-0.04em]">
+              GAME OVER
+            </p>
+          </div>
+        ) : null}
+
         <LevelBilan
           chapterId=""
           level={result.level}

@@ -14,9 +14,9 @@ import { MedgameSaveChaptersModal } from '@/components/MedgameSaveChaptersModal'
 import { usePageTitle } from '@/components/Layouts'
 
 /**
- * Choix des chapitres d'un parcours MEDGAME. Même grammaire que Pres
- * Concours : on coche des chapitres dans une UE, on voit le compte rendu à
- * droite, on lance. Ici les questions sont mélangées par blocs de 5.
+ * Choix des chapitres d'un parcours MEDGAME. On coche des chapitres dans une
+ * UE, on valide, puis on commence depuis la carte des niveaux. Ici les
+ * questions sont mélangées par blocs de 5.
  */
 export default function MedgameChapterSelectionPage() {
   const { ueId = '' } = useParams()
@@ -105,7 +105,6 @@ export default function MedgameChapterSelectionPage() {
     }
   }, [selected])
 
-  const levelCount = 8
   const allSelected = chapters.length > 0 && selected.size === chapters.length
   const canLaunch = selected.size > 0 && bankSize > 0 && !runInProgress
 
@@ -173,20 +172,11 @@ export default function MedgameChapterSelectionPage() {
           <div className="mt-6 flex flex-wrap items-end justify-between gap-5">
             <div>
               <p className="text-[11px] uppercase tracking-[0.14em] text-mute">
-                Choisir les chapitres
+                Choisir le chapitre
               </p>
               <h1 className="mt-2 font-display text-[clamp(2rem,4vw,3rem)] leading-[1.05] tracking-[-0.03em] text-ink">
                 {theme.title}
               </h1>
-              <p className="mt-3 max-w-2xl text-[14px] leading-relaxed text-mute">
-                Cochez un ou plusieurs chapitres. Toutes leurs questions sont mélangées dans un
-                parcours de niveaux de 5, et il faut 5/5 pour ouvrir le suivant.
-              </p>
-            </div>
-            <div className="rounded-xl border border-line bg-surface px-4 py-3 text-[12px] text-mute">
-              <span className="font-medium text-ink">{chapters.length}</span>{' '}
-              chapitre{chapters.length > 1 ? 's' : ''} disponible
-              {chapters.length > 1 ? 's' : ''}
             </div>
           </div>
         </div>
@@ -200,10 +190,9 @@ export default function MedgameChapterSelectionPage() {
         ) : null}
 
         {runInProgress ? (
-          <div className="mb-6 rounded-xl border border-accent/20 bg-accent-soft/40 px-4 py-3 text-[13px] text-ink">
-            Une partie MEDGAME est déjà en cours dans cette UE. Termine-la ou abandonne-la avant
-            d’enregistrer de nouveaux chapitres.
-          </div>
+          <p className="mb-4 text-[12px] text-mute">
+            Une partie est déjà en cours dans cette UE.
+          </p>
         ) : null}
 
         {chapters.length === 0 ? (
@@ -221,7 +210,7 @@ export default function MedgameChapterSelectionPage() {
             </Link>
           </div>
         ) : (
-          <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+          <div className="space-y-5">
             <ChapterList
               entries={chapters.map((chapter) => ({
                 id: chapter.id,
@@ -237,39 +226,11 @@ export default function MedgameChapterSelectionPage() {
               toggleAllLabel={allSelected ? 'Tout décocher' : 'Tout sélectionner'}
             />
 
-            <aside className="h-fit rounded-2xl border border-line bg-surface p-5 sm:p-6 lg:sticky lg:top-5">
-              <p className="text-[11px] uppercase tracking-[0.14em] text-mute">Votre parcours</p>
-              <p className="mt-3 font-display text-[2rem] leading-none text-ink">
-                {selected.size}
-                <span className="ml-1 text-[13px] font-sans font-normal text-mute">
-                  chapitre{selected.size > 1 ? 's' : ''}
-                </span>
-              </p>
-              <p className="mt-2 text-[12px] text-mute">
-                {canLaunch
-                  ? 'Votre sélection est prête à être enregistrée.'
-                  : 'Sélectionnez au moins un chapitre contenant des questions.'}
-              </p>
-
-              {selected.size > 0 ? (
-                <div className="mt-5 rounded-xl bg-cloud px-3 py-2.5 text-[11px] leading-relaxed text-mute">
-                  Ton parcours contient {levelCount} niveaux de 5 questions, tirées au hasard dans
-                  tes chapitres (répétées au besoin si la banque est plus petite). Il faut 5/5 pour
-                  valider un niveau. Chaque tentative de niveau compte 1 série, même en cas d’échec
-                  ou d’abandon.
-                </div>
-              ) : null}
-
-              {selected.size > 0 && bankSize === 0 ? (
-                <p className="mt-3 text-[11px] leading-relaxed text-sale">
-                  Ajoute un autre chapitre : il faut au moins une question.
-                </p>
-              ) : null}
-
+            <div className="flex justify-end">
               <Button
                 type="button"
                 size="lg"
-                className="mt-5 w-full justify-center"
+                className="w-full justify-center sm:w-auto sm:min-w-[180px]"
                 disabled={!canLaunch || starting}
                 onClick={() => {
                   setSaved(false)
@@ -277,15 +238,10 @@ export default function MedgameChapterSelectionPage() {
                   setConfirmOpen(true)
                 }}
               >
-                {starting ? 'Enregistrement…' : 'Enregistrer les chapitres'}{' '}
+                {starting ? 'Validation…' : 'Valider'}{' '}
                 <ArrowRight size={16} />
               </Button>
-              {selected.size === 0 ? (
-                <p className="mt-2 text-center text-[11px] text-mute">
-                  Sélectionnez au moins un chapitre.
-                </p>
-              ) : null}
-            </aside>
+            </div>
           </div>
         )}
       </section>
