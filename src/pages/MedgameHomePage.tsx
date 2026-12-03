@@ -99,26 +99,12 @@ export default function MedgameHomePage() {
         >
           <ArrowLeft size={16} /> Retour à la page d'accueil
         </Link>
-        <div className="flex flex-wrap items-start justify-between gap-5">
-          <div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-accent/20 bg-accent-soft px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">
-              MEDGAME
+        <div className="flex justify-end">
+          <div className="rounded-xl border border-line bg-surface px-4 py-3 text-[12px] text-mute">
+            <span>Séries restantes</span>
+            <span className="mt-1 block font-medium text-ink">
+              {quota ? `${quota.remaining} / ${quota.limit}` : '—'}
             </span>
-            <h1 className="mt-4 font-display text-[clamp(2rem,4vw,3rem)] leading-[1.05] tracking-[-0.035em] text-ink">
-              Réussis PACES, un niveau à la fois.
-            </h1>
-            <p className="mt-3 max-w-2xl text-[14px] leading-relaxed text-mute">
-              Choisis une UE puis les chapitres de ton parcours. Chaque niveau tire 5 questions au
-              hasard dans tes chapitres, et il faut 5/5 pour ouvrir le suivant.
-            </p>
-          </div>
-          <div className="flex flex-col gap-3">
-            <div className="rounded-xl border border-line bg-surface px-4 py-3 text-[12px] text-mute">
-              <span>Séries restantes</span>
-              <span className="mt-1 block font-medium text-ink">
-                {quota ? `${quota.remaining} / ${quota.limit}` : '—'}
-              </span>
-            </div>
           </div>
         </div>
 
@@ -129,13 +115,8 @@ export default function MedgameHomePage() {
         ) : null}
 
         <section className="mt-8">
-          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-4">
-            <div>
-              <h2 className="font-display text-[1.6rem] leading-none text-ink">Mon jeu</h2>
-              <p className="mt-2 text-[12px] text-mute">
-                Reprends ton parcours, niveau après niveau, jusqu’à la réussite.
-              </p>
-            </div>
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-4">
+            <h2 className="font-display text-[1.6rem] leading-none text-ink">Mon jeu</h2>
             <Link
               to="/app/medgame/parcours"
               className={buttonClasses('primary', 'md', 'inline-flex items-center gap-1.5')}
@@ -145,18 +126,8 @@ export default function MedgameHomePage() {
           </div>
         </section>
 
-        <section className="mt-8">
-          <div className="flex items-end justify-between gap-3 border-b border-line pb-4">
-            <div>
-              <h2 className="font-display text-[1.6rem] leading-none text-ink">
-                Unités d’enseignement
-              </h2>
-              <p className="mt-2 text-[12px] text-mute">
-                Choisis une UE, puis les chapitres qui composent ton parcours.
-              </p>
-            </div>
-          </div>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <section className="mt-8" aria-label="Unités d’enseignement">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {themes.map(({ theme, chapters, availableCount }) => {
               const board = boards.find((item) => item.progress.ueId === theme.id)
               return (
@@ -197,6 +168,6 @@ export default function MedgameHomePage() {
           </div>
         </section>
       </div>
-      </div>
+    </div>
   )
 }
