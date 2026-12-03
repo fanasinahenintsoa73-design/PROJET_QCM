@@ -127,6 +127,9 @@ export default function MedgameHomePage() {
         </section>
 
         <section className="mt-8" aria-label="Unités d’enseignement">
+          <p className="mb-4 text-[12px] text-mute">
+            Choisis une UE de ton parcours, puis un chapitre.
+          </p>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {themes.map(({ theme, chapters, availableCount }) => {
               const board = boards.find((item) => item.progress.ueId === theme.id)
