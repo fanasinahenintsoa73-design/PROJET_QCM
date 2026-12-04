@@ -44,6 +44,47 @@ import type {
   ThemePackInput,
 } from '@/lib/themes'
 
+interface AccountCleanupResult {
+  ok?: boolean
+  deleted?: boolean
+  receiptsCleaned?: boolean
+  removedReceipts?: number
+}
+
+/**
+ * Appelle l'endpoint serveur qui supprime le compte puis ses reçus Storage.
+ * Le client ne peut pas supprimer le bucket `receipts` : les policies Storage
+ * n'autorisent pas DELETE, et la clé service doit rester côté serveur.
+ */
+async function accountCleanup(
+  action: 'finalize' | 'delete-tickets' | 'delete-renewal',
+  payload: Record<string, unknown> = {},
+): Promise<AccountCleanupResult> {
+  const client = requireSupabase()
+  const { data: sessionData } = await client.auth.getSession()
+  const token = sessionData.session?.access_token
+  if (!token) throw new AppError('AUTH_REQUIRED', 'Session expirée. Reconnecte-toi.')
+
+  const response = await fetch('/api/account-cleanup', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ action, ...payload }),
+  })
+  const body = (await response.json().catch(() => null)) as
+    | (AccountCleanupResult & { error?: string })
+    | null
+  if (!response.ok) {
+    throw new AppError(
+      'ACCOUNT_CLEANUP_FAILED',
+      body?.error || 'La suppression du compte est momentanément indisponible.',
+    )
+  }
+  return body || {}
+}
+
 /* ------------------------------------------------------------------ */
 /* Lignes Supabase                                                     */
 /* ------------------------------------------------------------------ */
@@ -649,10 +690,8 @@ export async function signOut() {
 
 /** Enregistre l'historique puis supprime le compte si les 30 séries sont terminées. */
 export async function finalizeCompletedAccount(): Promise<boolean> {
-  const client = requireSupabase()
-  const { data, error } = await client.rpc('finalize_completed_account')
-  if (error) throw asFrenchError(error)
-  return Boolean(data)
+  const result = await accountCleanup('finalize')
+  return Boolean(result.deleted)
 }
 
 interface CompletedHistoryRow {
@@ -806,11 +845,7 @@ export async function rejectRequest(requestId: string, note?: string): Promise<v
 }
 
 export async function deleteRenewal(requestId: string): Promise<void> {
-  const client = requireSupabase()
-  const { error } = await client.rpc('delete_renewal', {
-    p_request_id: requestId,
-  })
-  if (error) throw asFrenchError(error)
+  await accountCleanup('delete-renewal', { requestId })
 }
 
 export async function assignSubjectToStudent(
@@ -1386,9 +1421,7 @@ export async function setTicketStatus(code: string, status: 'suspended' | 'activ
  * des assignations, des séries et des avis.
  */
 export async function deleteTickets(codes: string[]): Promise<void> {
-  const client = requireSupabase()
-  const { error } = await client.rpc('delete_tickets', { p_codes: codes })
-  if (error) throw asFrenchError(error)
+  await accountCleanup('delete-tickets', { codes })
 }
 
 /** Archive des tickets : ils disparaissent des listes actives, sans perte de données. */
