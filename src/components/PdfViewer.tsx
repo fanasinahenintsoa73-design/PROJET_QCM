@@ -49,15 +49,16 @@ function PdfPage({
 
   useEffect(() => {
     const node = wrapperRef.current
-    const root = containerRef.current
-    if (!node || !root) return
+    if (!node) return
+    // Le document défile avec la page : on observe donc le viewport, pas un
+    // conteneur interne qui n'a plus de hauteur fixe.
     const observer = new IntersectionObserver(
       ([entry]) => setVisible(entry.isIntersecting),
-      { root, rootMargin: '600px 0px' },
+      { rootMargin: '600px 0px' },
     )
     observer.observe(node)
     return () => observer.disconnect()
-  }, [containerRef])
+  }, [])
 
   // Libère le canvas quand la page sort largement de l'écran, tout en gardant
   // sa hauteur pour que le défilement ne saute pas.
@@ -291,7 +292,7 @@ export function PdfViewer({ url, title }: PdfViewerProps) {
 
       <div
         ref={containerRef}
-        className="relative flex h-[60vh] flex-col gap-3 overflow-auto bg-[#eef0f3] p-3 sm:h-[65vh]"
+        className="relative flex flex-col gap-3 bg-[#eef0f3] p-3"
       >
         {pdf ? (
           Array.from({ length: pdf.numPages }, (_, index) => (
@@ -306,7 +307,7 @@ export function PdfViewer({ url, title }: PdfViewerProps) {
             />
           ))
         ) : (
-          <div className="flex h-full items-center justify-center">
+          <div className="flex min-h-[40vh] items-center justify-center">
             <span className="inline-flex items-center gap-2 rounded-full bg-white/90 px-3 py-1.5 text-[11px] text-mute shadow-sm">
               <Loader2 size={14} className="animate-spin" /> Chargement du PDF…
             </span>
