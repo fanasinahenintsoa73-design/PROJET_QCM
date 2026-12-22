@@ -1,8 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import {
   AlertCircle,
-  ChevronLeft,
-  ChevronRight,
   ExternalLink,
   Loader2,
   RotateCcw,
@@ -20,24 +18,158 @@ interface PdfViewerProps {
 const toolbarButton =
   'grid h-8 w-8 place-items-center rounded-md text-mute transition hover:bg-accent-soft hover:text-accent disabled:cursor-not-allowed disabled:opacity-35'
 
+interface PdfPageProps {
+  pdf: PDFDocumentProxy
+  pageNumber: number
+  zoom: number
+  resizeKey: number
+  containerRef: RefObject<HTMLDivElement>
+  title?: string
+}
+
 /**
- * Viewer PDF intégré, compatible WebView Android : pdf.js rend chaque page
- * dans un canvas au lieu de dépendre du lecteur PDF du navigateur.
+ * Une page du PDF, rendue seulement lorsqu'elle approche de la zone visible.
+ * Le défilement reste continu : les pages sont empilées les unes sous les autres.
+ */
+function PdfPage({
+  pdf,
+  pageNumber,
+  zoom,
+  resizeKey,
+  containerRef,
+  title,
+}: PdfPageProps) {
+  const wrapperRef = useRef<HTMLDivElement>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const [visible, setVisible] = useState(false)
+  const [frameHeight, setFrameHeight] = useState(0)
+  const [rendering, setRendering] = useState(false)
+  const [error, setError] = useState('')
+  const [retryKey, setRetryKey] = useState(0)
+
+  useEffect(() => {
+    const node = wrapperRef.current
+    const root = containerRef.current
+    if (!node || !root) return
+    const observer = new IntersectionObserver(
+      ([entry]) => setVisible(entry.isIntersecting),
+      { root, rootMargin: '600px 0px' },
+    )
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [containerRef])
+
+  // Libère le canvas quand la page sort largement de l'écran, tout en gardant
+  // sa hauteur pour que le défilement ne saute pas.
+  useEffect(() => {
+    if (visible) return
+    const canvas = canvasRef.current
+    if (!canvas) return
+    canvas.width = 0
+    canvas.height = 0
+  }, [visible])
+
+  useEffect(() => {
+    if (!visible) return
+    let cancelled = false
+    let task: { cancel: () => void } | null = null
+    setRendering(true)
+    setError('')
+
+    const render = async () => {
+      try {
+        const page = await pdf.getPage(pageNumber)
+        if (cancelled) return
+
+        // `clientWidth` inclut le padding (p-3 = 12px de chaque côté).
+        const availableWidth = Math.max(1, (containerRef.current?.clientWidth || 824) - 24)
+        const baseViewport = page.getViewport({ scale: 1 })
+        const fitScale = Math.max(0.35, Math.min(2, availableWidth / baseViewport.width))
+        const dpr = Math.min(window.devicePixelRatio || 1, 2)
+        const viewport = page.getViewport({ scale: fitScale * zoom * dpr })
+        const canvas = canvasRef.current
+        if (!canvas) return
+
+        canvas.width = Math.max(1, Math.floor(viewport.width))
+        canvas.height = Math.max(1, Math.floor(viewport.height))
+        canvas.style.width = `${Math.max(1, Math.floor(viewport.width / dpr))}px`
+        canvas.style.height = `${Math.max(1, Math.floor(viewport.height / dpr))}px`
+        setFrameHeight(Math.floor(viewport.height / dpr))
+
+        const renderTask = page.render({ canvas, viewport })
+        task = renderTask
+        await renderTask.promise
+        page.cleanup()
+      } catch (err) {
+        if (cancelled) return
+        if (err instanceof Error && err.name === 'RenderingCancelledException') return
+        setError(err instanceof Error ? err.message : 'Impossible d’afficher cette page.')
+      } finally {
+        if (!cancelled) setRendering(false)
+      }
+    }
+
+    void render()
+
+    return () => {
+      cancelled = true
+      task?.cancel()
+    }
+  }, [visible, pdf, pageNumber, zoom, resizeKey, retryKey, containerRef])
+
+  return (
+    <div
+      ref={wrapperRef}
+      className="relative mx-auto w-full"
+      style={{ minHeight: frameHeight ? `${frameHeight}px` : '480px' }}
+    >
+      {error ? (
+        <div className="flex min-h-[240px] flex-col items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 py-8 text-center">
+          <AlertCircle size={22} className="text-sale" />
+          <p className="text-[12px] font-medium text-ink">
+            Impossible d’afficher la page {pageNumber}.
+          </p>
+          <p className="max-w-md text-[11px] leading-relaxed text-mute">{error}</p>
+          <button
+            type="button"
+            onClick={() => setRetryKey((key) => key + 1)}
+            className="mt-1 inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-2 text-[11px] font-medium text-ink transition hover:border-accent/40 hover:text-accent"
+          >
+            <RotateCcw size={14} /> Réessayer
+          </button>
+        </div>
+      ) : (
+        <canvas
+          ref={canvasRef}
+          className={cn('mx-auto block shadow-sm transition-opacity', rendering && 'opacity-50')}
+          aria-label={title ? `Aperçu de ${title} — page ${pageNumber}` : `Page ${pageNumber}`}
+        />
+      )}
+
+      {rendering && !error && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/90 px-3 py-1.5 text-[11px] text-mute shadow-sm">
+            <Loader2 size={14} className="animate-spin" /> Rendu de la page…
+          </span>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Viewer PDF intégré, compatible WebView Android : pdf.js rend les pages en
+ * continu dans une même zone défilante, au lieu de dépendre du lecteur PDF du
+ * navigateur.
  */
 export function PdfViewer({ url, title }: PdfViewerProps) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null)
-  const [pageNumber, setPageNumber] = useState(1)
   const [zoom, setZoom] = useState(1)
   const [loading, setLoading] = useState(true)
-  const [rendering, setRendering] = useState(false)
   const [loadError, setLoadError] = useState('')
-  const [renderError, setRenderError] = useState('')
   const [retryKey, setRetryKey] = useState(0)
-  const [renderKey, setRenderKey] = useState(0)
   const [resizeKey, setResizeKey] = useState(0)
   const containerRef = useRef<HTMLDivElement>(null)
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  const renderTaskRef = useRef<{ cancel: () => void } | null>(null)
   const loadingTaskRef = useRef<ReturnType<typeof getDocument> | null>(null)
 
   // On ne mesure pas la largeur en continu : le canvas peut lui-même changer
@@ -53,9 +185,7 @@ export function PdfViewer({ url, title }: PdfViewerProps) {
     let cancelled = false
     setLoading(true)
     setLoadError('')
-    setRenderError('')
     setPdf(null)
-    setPageNumber(1)
     setZoom(1)
     loadingTaskRef.current = null
 
@@ -87,58 +217,11 @@ export function PdfViewer({ url, title }: PdfViewerProps) {
 
     return () => {
       cancelled = true
-      renderTaskRef.current?.cancel()
       const loadingTask = loadingTaskRef.current
       loadingTaskRef.current = null
       if (loadingTask) void loadingTask.destroy()
     }
   }, [url, retryKey])
-
-  useEffect(() => {
-    if (!pdf || !canvasRef.current) return
-    let cancelled = false
-    setRenderError('')
-
-    const render = async () => {
-      setRendering(true)
-      try {
-        const page = await pdf.getPage(pageNumber)
-        if (cancelled) return
-        // `clientWidth` inclut le padding (p-3 = 12px de chaque côté).
-        const availableWidth = Math.max(1, (containerRef.current?.clientWidth || 824) - 24)
-        const baseViewport = page.getViewport({ scale: 1 })
-        const fitScale = Math.max(0.35, Math.min(2, availableWidth / baseViewport.width))
-        const dpr = Math.min(window.devicePixelRatio || 1, 2)
-        const viewport = page.getViewport({ scale: fitScale * zoom * dpr })
-        const canvas = canvasRef.current
-        if (!canvas) return
-
-        canvas.width = Math.max(1, Math.floor(viewport.width))
-        canvas.height = Math.max(1, Math.floor(viewport.height))
-        canvas.style.width = `${Math.max(1, Math.floor(viewport.width / dpr))}px`
-        canvas.style.height = `${Math.max(1, Math.floor(viewport.height / dpr))}px`
-
-        renderTaskRef.current?.cancel()
-        const task = page.render({ canvas, viewport })
-        renderTaskRef.current = task
-        await task.promise
-        page.cleanup()
-      } catch (error) {
-        if (cancelled) return
-        if (error instanceof Error && error.name === 'RenderingCancelledException') return
-        setRenderError(error instanceof Error ? error.message : 'Impossible d’afficher cette page.')
-      } finally {
-        if (!cancelled) setRendering(false)
-      }
-    }
-
-    void render()
-
-    return () => {
-      cancelled = true
-      renderTaskRef.current?.cancel()
-    }
-  }, [pdf, pageNumber, zoom, renderKey, resizeKey])
 
   if (loadError) {
     return (
@@ -172,43 +255,9 @@ export function PdfViewer({ url, title }: PdfViewerProps) {
   return (
     <div className="overflow-hidden rounded-lg border border-line bg-white">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-3 py-2">
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setPageNumber((page) => Math.max(1, page - 1))}
-            disabled={!pdf || loading || pageNumber <= 1}
-            className={toolbarButton}
-            aria-label="Page précédente"
-          >
-            <ChevronLeft size={16} />
-          </button>
-          <span className="min-w-[86px] text-center text-[11px] font-medium text-ink">
-            Page {pdf ? pageNumber : '–'} / {pdf?.numPages ?? '–'}
-          </span>
-          <button
-            type="button"
-            onClick={() => setPageNumber((page) => Math.min(pdf?.numPages ?? page, page + 1))}
-            disabled={!pdf || loading || pageNumber >= (pdf?.numPages ?? 1)}
-            className={toolbarButton}
-            aria-label="Page suivante"
-          >
-            <ChevronRight size={16} />
-          </button>
-          {pdf && pdf.numPages > 1 && (
-            <select
-              value={pageNumber}
-              onChange={(event) => setPageNumber(Number(event.target.value))}
-              className="ml-1 h-7 rounded-md border border-line bg-white px-1.5 text-[11px] text-ink"
-              aria-label="Aller à la page"
-            >
-              {Array.from({ length: pdf.numPages }, (_, index) => index + 1).map((page) => (
-                <option key={page} value={page}>
-                  {page}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
+        <span className="text-[11px] font-medium text-ink">
+          {pdf ? `${pdf.numPages} page${pdf.numPages > 1 ? 's' : ''}` : 'Chargement…'}
+        </span>
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -242,40 +291,24 @@ export function PdfViewer({ url, title }: PdfViewerProps) {
 
       <div
         ref={containerRef}
-        className="relative flex h-[60vh] items-start justify-center overflow-auto bg-[#eef0f3] p-3 sm:h-[65vh]"
+        className="relative flex h-[60vh] flex-col gap-3 overflow-auto bg-[#eef0f3] p-3 sm:h-[65vh]"
       >
-        {renderError ? (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-2 px-4 text-center">
-            <AlertCircle size={24} className="text-sale" />
-            <p className="text-[12px] font-medium text-ink">Impossible d’afficher cette page.</p>
-            <p className="max-w-md text-[11px] leading-relaxed text-mute">{renderError}</p>
-            <button
-              type="button"
-              onClick={() => {
-                setRenderError('')
-                setRenderKey((key) => key + 1)
-              }}
-              className="mt-1 inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-2 text-[11px] font-medium text-ink transition hover:border-accent/40 hover:text-accent"
-            >
-              <RotateCcw size={14} /> Réessayer
-            </button>
-          </div>
+        {pdf ? (
+          Array.from({ length: pdf.numPages }, (_, index) => (
+            <PdfPage
+              key={index + 1}
+              pdf={pdf}
+              pageNumber={index + 1}
+              zoom={zoom}
+              resizeKey={resizeKey}
+              containerRef={containerRef}
+              title={title}
+            />
+          ))
         ) : (
-          <canvas
-            ref={canvasRef}
-            className={cn(
-              'mx-auto block shadow-sm transition-opacity',
-              (loading || rendering) && 'opacity-50',
-            )}
-            aria-label={title ? `Aperçu de ${title}` : 'Aperçu du PDF'}
-          />
-        )}
-
-        {(loading || rendering) && !renderError && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <div className="flex h-full items-center justify-center">
             <span className="inline-flex items-center gap-2 rounded-full bg-white/90 px-3 py-1.5 text-[11px] text-mute shadow-sm">
-              <Loader2 size={14} className="animate-spin" />
-              {loading ? 'Chargement du PDF…' : 'Rendu de la page…'}
+              <Loader2 size={14} className="animate-spin" /> Chargement du PDF…
             </span>
           </div>
         )}
